@@ -241,13 +241,11 @@ fn benches(c: &mut Criterion) {
     bench_linear_map_v2(c, "firewall_log", fw_log.clone());
     bench_linear_map_v3(c, "firewall_log", fw_log.clone());
     bench_hashmap(c, "firewall_log", fw_log);
-    
+
     bench_linear_map(c, "firewall_log_expanded", fw_log_expanded.clone());
     bench_linear_map_v2(c, "firewall_log_expanded", fw_log_expanded.clone());
     bench_linear_map_v3(c, "firewall_log_expanded", fw_log_expanded.clone());
     bench_hashmap(c, "firewall_log_expanded", fw_log_expanded);
-    
-    
 }
 
 criterion_group!(map_bench, benches);

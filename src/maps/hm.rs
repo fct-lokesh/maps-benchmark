@@ -7,7 +7,7 @@ pub struct JSM {
 impl JSM {
     pub fn new() -> Self {
         Self {
-            datas: HashMap::new(),
+            datas: HashMap::with_capacity(17),
         }
     }
 

@@ -574,3 +574,62 @@ mod tests {
         assert_eq!(map.get(b"hello"), Some(&b"WORLD"[..]));
     }
 }
+
+/*
+Hey, 
+
+I was asking for  Rust developers either jounier/senior. Bcoz  I was thinking/planning to get myself involved in ueba,edr,tip not just into small umbrella  rule-engine. But i believe this was too early and an mistake. Its not i cant. 
+
+And earlier i have asked for an jounior/intern. I dont want them any more. 
+
+If you want vouch for any new senior or etc. you can, I dont mind coz i would always welcome competion.
+
+
+
+But you were wrong about having an senior. Then and only then we can build an good product. I'll explain you with an story.
+
+When you were working at slack/amazon you were a jounior/etc. when ever you have an problem you go to your senior, or  he/she whould have already articulated  in an perfect way that you wouldn't end up in  mess (most often) offcourse stackoverflow.   
+
+
+
+When i was starting my career i was also using the stackoverflow for solving mess which i usually endup in.  But then the ai came and it made an leap in not just developing also learning,etc. which accelerated lot of things. Now you can entierely architect almost anything, its not nessecorry for it to be right. But if a person is smart enough to understand and weigh the pros&cons he could do it.  its not nessecorry to require an senior/architect coz this is an time you can experiment and fail 10 times in an week rather then onse in an month before. and again you might say we dont have time for experimentations but u know i know its an bullshit. 
+
+
+
+You dont need to take my words and I'm not saying to.
+
+
+
+Hey, 
+
+I was asking for  Rust developers either jounier/senior. Bcoz  I was thinking/planning to get myself involved in ueba,edr,tip not just into small umbrella  rule-engine. But i believe this was too early and an mistake. Its not i cant. 
+
+And earlier i have asked for an jounior/intern. I dont want them any more. 
+
+If you want vouch for any new senior or etc. you can, I dont mind coz i would always welcome competion.
+
+
+
+But you were wrong about having an senior. Then and only then we can build an good product. I'll explain you with an story.
+
+When you were working at slack/amazon you were a jounior/etc. when ever you have an problem you go to your senior, or  he/she whould have already articulated  in an perfect way that you wouldn't end up in  mess (most often) offcourse stackoverflow.   
+
+
+
+When i was starting my career i was also using the stackoverflow for solving mess which i usually endup in.  But then the ai came and it made an leap in not just developing also learning,etc. which accelerated lot of things. Now you can entierely architect almost anything, its not nessecorry for it to be right. But if a person is smart enough to understand and weigh the pros&cons he could do it.  its not nessecorry to require an senior/architect coz this is an time you can experiment and fail 10 times in an week rather then onse in an month before. and again you might say we dont have time for experimentations but u know i know its an bullshit. 
+
+
+
+You dont need to take my words and I'm not saying to.
+
+
+
+But i would like to say some of my career mistakes. 
+
+1) spending 15months of my time in embedded systems for nothing. 
+
+2) Resigning from dexlyn 
+
+3) My analysis & prediction on OpenSearch vs ClickHouse for json data.
+
+4) Aiming  too high, proving nothing. */
