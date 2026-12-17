@@ -9,14 +9,17 @@
 //! ONE lookup per timed iteration (Criterion `iter`), reported in ns/lookup.
 //! No insert benchmarks here — this suite answers "how expensive is one
 //! find by field name", by category:
-//!   hit_first / hit_q1 / hit_mid / hit_q3 / hit_last : field at pool
-//!     position 0, n/4, n/2, 3n/4, n-1 (linear scans pay by position;
-//!     O(1) static fields do not; which impls treat a given position as
-//!     static vs dynamic-LMV2 depends on n — see results file).
-//!   hit_random  : uniformly shuffled key per iteration (average lookup).
+//!   seg1..seg5  : the shuffled key order (one seeded permutation, same
+//!     for EVERY impl) split into quintiles; each segment cycles through
+//!     its slice of that order. Segments are deliberately NOT defined by
+//!     any impl's storage order — not pool/insertion order (LMV order)
+//!     and not esv4's length-sorted order — so every impl is queried
+//!     with the identical neutral key sequence per segment.
+//!   hit_random  : the full shuffled order (average lookup).
 //!   miss_short  : absent 2-char key (rejected mostly by length).
 //!   miss_typical: absent 17-char key (worst case for linear scans).
-//!   resolve_mid / resolve_last : name->field resolution ONLY
+//!   resolve_seg1 / resolve_seg5 : name->field resolution ONLY (first
+//!     key of seg1 / seg5 of the shuffled order)
 //!     (esv1/esv2 FromStr, esv3 get_ft linear scan, esv4 get_ft sparse
 //!     u128 hint) — isolates why esv3 can beat esv4 on some lookups:
 //!     esv3 skips whole length groups with one integer compare and most
@@ -536,25 +539,36 @@ fn benches(c: &mut Criterion) {
             assert_eq!(hm.find(miss), None, "hashmap miss {miss}");
         }
 
-        let key_first = data[0].0;
-        let key_q1 = data[n / 4].0;
-        let key_mid = data[n / 2].0;
-        let key_q3 = data[(3 * n) / 4].0;
-        let key_last = data[n - 1].0;
-
-
-        { let mut g = c.benchmark_group("hit_first"); { fixed_cat!(&mut g, n, key_first, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_q1"); { fixed_cat!(&mut g, n, key_q1, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_mid"); { fixed_cat!(&mut g, n, key_mid, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_q3"); { fixed_cat!(&mut g, n, key_q3, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_last"); { fixed_cat!(&mut g, n, key_last, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        // Segments: quintiles of the ONE shuffled order (`perm`), the
+        // same key sequence for every impl. Pool order is LMV's storage
+        // order and esv4 stores in length-sorted order — neither defines
+        // a segment here, otherwise segment labels would mean different
+        // search distances per impl and the comparison would be noise.
+        let seg_bounds: Vec<(usize, usize)> =
+            (0..5).map(|i| ((i * n) / 5, ((i + 1) * n) / 5)).collect();
+        for (si, (lo, hi)) in seg_bounds.iter().enumerate() {
+            eprintln!(
+                "[segments] n={n} seg{}: perm[{lo}..{hi}] ({} fields) first={} last={}",
+                si + 1,
+                hi - lo,
+                data[perm[*lo]].0,
+                data[perm[hi - 1]].0,
+            );
+        }
+        for (si, (lo, hi)) in seg_bounds.iter().enumerate() {
+            let mut g = c.benchmark_group(format!("seg{}", si + 1));
+            random_cat!(&mut g, n, data, &perm[*lo..*hi], m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4);
+            g.finish();
+        }
         { let mut g = c.benchmark_group("hit_random"); { random_cat!(&mut g, n, data, &perm, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
         { let mut g = c.benchmark_group("miss_short"); { fixed_cat!(&mut g, n, MISS_SHORT, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
         { let mut g = c.benchmark_group("miss_typical"); { fixed_cat!(&mut g, n, MISS_TYPICAL, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
         // Resolution-only: isolates name->field cost (esv3 get_ft linear
         // scan vs esv4 sparse u128 hint jump vs esv1/esv2 FromStr match).
-        { let mut g = c.benchmark_group("resolve_mid"); { resolve_cat!(&mut g, n, key_mid, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("resolve_last"); { resolve_cat!(&mut g, n, key_last, h3, h4); } g.finish(); }
+        let key_seg1 = data[perm[seg_bounds[0].0]].0;
+        let key_seg5 = data[perm[seg_bounds[4].0]].0;
+        { let mut g = c.benchmark_group("resolve_seg1"); { resolve_cat!(&mut g, n, key_seg1, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("resolve_seg5"); { resolve_cat!(&mut g, n, key_seg5, h3, h4); } g.finish(); }
     }
 }
 
