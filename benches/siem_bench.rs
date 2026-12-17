@@ -1,4 +1,10 @@
-//! Lookup-latency benchmarks: LMV1 / LMV2 / ESV1 / ESV2 / ESV3 / ESV4 vs std HashMap.
+//! Lookup-latency benchmarks: LMV1 / LMV2 (+optimal/smart variants) /
+//! ESV1 / ESV2 / ESV3 / ESV4 vs std HashMap. ALL linear-map DS come from
+//! `collections` (linearmaps::v1, linearmaps::v2 — the same code esv1-esv4
+//! use for dynamic fields), NOT from src/maps. `lmv3` (src/maps/lmv3.rs,
+//! a naive Vec<(String,String)>) is deliberately excluded: it is not a
+//! collections DS and collections/linearmaps has only v1 and v2.
+//! Sizes: 40,50,60,70,80,90,100,110,120,150.
 //!
 //! ONE lookup per timed iteration (Criterion `iter`), reported in ns/lookup.
 //! No insert benchmarks here — this suite answers "how expensive is one
@@ -45,8 +51,8 @@ use map_benchmarks::collections::event_store::event_storev4::{
     EventStoreV4, FieldTypeHolderV4,
 };
 use map_benchmarks::maps::hm::JSM;
-use map_benchmarks::maps::lmv1::LinearMap as Lmv1;
-use map_benchmarks::maps::lmv2::LinearMapV2 as Lmv2;
+use map_benchmarks::collections::linearmaps::v1::LinearMap as Lmv1;
+use map_benchmarks::collections::linearmaps::v2::LinearMapV2 as Lmv2;
 
 type Kv = (&'static str, &'static str);
 
@@ -232,7 +238,7 @@ const POOL: &[Kv] = &[
     ("message", "PowerShell spawned from explorer.exe with encoded command"),
 ];
 
-const SIZES: &[usize] = &[40, 50, 60, 70, 80, 90, 100, 120, 160];
+const SIZES: &[usize] = &[40, 50, 60, 70, 80, 90, 100, 110, 120, 150];
 
 const POINTS: [FieldTypeV3; 32] = [
     FieldTypeV3::Point0,
@@ -330,12 +336,18 @@ fn bench_random<F>(
 }
 
 macro_rules! fixed_cat {
-    ($g:expr, $n:expr, $key:expr, $m1:expr, $m2:expr, $s1:expr, $s2:expr, $s3:expr, $s4:expr, $hm:expr, $h3:expr, $h4:expr) => {{
+    ($g:expr, $n:expr, $key:expr, $m1:expr, $m2:expr, $m2o:expr, $m2s:expr, $s1:expr, $s2:expr, $s3:expr, $s4:expr, $hm:expr, $h3:expr, $h4:expr) => {{
         bench_fixed($g, "lmv1", $n, $key, |k: &str| {
             $m1.get(k.as_bytes()).map_or(0, |v| v.len())
         });
         bench_fixed($g, "lmv2", $n, $key, |k: &str| {
             $m2.get(k.as_bytes()).map_or(0, |v| v.len())
+        });
+        bench_fixed($g, "lmv2_optimal", $n, $key, |k: &str| {
+            $m2o.get_by_optimal_linear_search(k.as_bytes()).map_or(0, |v| v.len())
+        });
+        bench_fixed($g, "lmv2_smart", $n, $key, |k: &str| {
+            $m2s.get_by_smart_linear_search(k.as_bytes()).map_or(0, |v| v.len())
         });
         bench_fixed($g, "esv1", $n, $key, |k: &str| {
             let f = EventField::from_str(k).unwrap();
@@ -360,12 +372,18 @@ macro_rules! fixed_cat {
 }
 
 macro_rules! random_cat {
-    ($g:expr, $n:expr, $data:expr, $perm:expr, $m1:expr, $m2:expr, $s1:expr, $s2:expr, $s3:expr, $s4:expr, $hm:expr, $h3:expr, $h4:expr) => {{
+    ($g:expr, $n:expr, $data:expr, $perm:expr, $m1:expr, $m2:expr, $m2o:expr, $m2s:expr, $s1:expr, $s2:expr, $s3:expr, $s4:expr, $hm:expr, $h3:expr, $h4:expr) => {{
         bench_random($g, "lmv1", $n, $data, $perm, |k: &str| {
             $m1.get(k.as_bytes()).map_or(0, |v| v.len())
         });
         bench_random($g, "lmv2", $n, $data, $perm, |k: &str| {
             $m2.get(k.as_bytes()).map_or(0, |v| v.len())
+        });
+        bench_random($g, "lmv2_optimal", $n, $data, $perm, |k: &str| {
+            $m2o.get_by_optimal_linear_search(k.as_bytes()).map_or(0, |v| v.len())
+        });
+        bench_random($g, "lmv2_smart", $n, $data, $perm, |k: &str| {
+            $m2s.get_by_smart_linear_search(k.as_bytes()).map_or(0, |v| v.len())
         });
         bench_random($g, "esv1", $n, $data, $perm, |k: &str| {
             let f = EventField::from_str(k).unwrap();
@@ -460,6 +478,8 @@ fn benches(c: &mut Criterion) {
         // Prebuild all stores once per size.
         let mut m1 = Lmv1::new();
         let mut m2 = Lmv2::new();
+        let mut m2o = Lmv2::new();
+        let mut m2s = Lmv2::new();
         let mut s1 = EventStore::new();
         let mut s2 = EventStoreV2::new();
         let mut s3 = EventStoreV3::new(h3.clone());
@@ -468,6 +488,8 @@ fn benches(c: &mut Criterion) {
         for (k, v) in data {
             m1.append(k.as_bytes(), v.as_bytes()).unwrap();
             m2.append(k.as_bytes(), v.as_bytes()).unwrap();
+            m2o.append(k.as_bytes(), v.as_bytes()).unwrap();
+            m2s.append(k.as_bytes(), v.as_bytes()).unwrap();
             let f1 = EventField::from_str(k).unwrap();
             s1.insert(f1, k.as_bytes(), v.as_bytes()).unwrap();
             let f2 = FieldTypeV2::from_str(k).unwrap();
@@ -486,6 +508,8 @@ fn benches(c: &mut Criterion) {
             let expect = Some(v.as_bytes());
             assert_eq!(m1.get(k.as_bytes()), expect, "lmv1 hit {k}");
             assert_eq!(m2.get(k.as_bytes()), expect, "lmv2 hit {k}");
+            assert_eq!(m2o.get_by_optimal_linear_search(k.as_bytes()), expect, "lmv2_optimal hit {k}");
+            assert_eq!(m2s.get_by_smart_linear_search(k.as_bytes()), expect, "lmv2_smart hit {k}");
             let f1 = EventField::from_str(k).unwrap();
             assert_eq!(s1.get(k.as_bytes(), f1), expect, "esv1 hit {k}");
             let f2 = FieldTypeV2::from_str(k).unwrap();
@@ -499,6 +523,8 @@ fn benches(c: &mut Criterion) {
         for miss in [MISS_SHORT, MISS_TYPICAL] {
             assert_eq!(m1.get(miss.as_bytes()), None, "lmv1 miss {miss}");
             assert_eq!(m2.get(miss.as_bytes()), None, "lmv2 miss {miss}");
+            assert_eq!(m2o.get_by_optimal_linear_search(miss.as_bytes()), None, "lmv2_optimal miss {miss}");
+            assert_eq!(m2s.get_by_smart_linear_search(miss.as_bytes()), None, "lmv2_smart miss {miss}");
             let f1 = EventField::from_str(miss).unwrap();
             assert_eq!(s1.get(miss.as_bytes(), f1), None, "esv1 miss {miss}");
             let f2 = FieldTypeV2::from_str(miss).unwrap();
@@ -517,14 +543,14 @@ fn benches(c: &mut Criterion) {
         let key_last = data[n - 1].0;
 
 
-        { let mut g = c.benchmark_group("hit_first"); { fixed_cat!(&mut g, n, key_first, m1, m2, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_q1"); { fixed_cat!(&mut g, n, key_q1, m1, m2, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_mid"); { fixed_cat!(&mut g, n, key_mid, m1, m2, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_q3"); { fixed_cat!(&mut g, n, key_q3, m1, m2, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_last"); { fixed_cat!(&mut g, n, key_last, m1, m2, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("hit_random"); { random_cat!(&mut g, n, data, &perm, m1, m2, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("miss_short"); { fixed_cat!(&mut g, n, MISS_SHORT, m1, m2, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
-        { let mut g = c.benchmark_group("miss_typical"); { fixed_cat!(&mut g, n, MISS_TYPICAL, m1, m2, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("hit_first"); { fixed_cat!(&mut g, n, key_first, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("hit_q1"); { fixed_cat!(&mut g, n, key_q1, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("hit_mid"); { fixed_cat!(&mut g, n, key_mid, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("hit_q3"); { fixed_cat!(&mut g, n, key_q3, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("hit_last"); { fixed_cat!(&mut g, n, key_last, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("hit_random"); { random_cat!(&mut g, n, data, &perm, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("miss_short"); { fixed_cat!(&mut g, n, MISS_SHORT, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
+        { let mut g = c.benchmark_group("miss_typical"); { fixed_cat!(&mut g, n, MISS_TYPICAL, m1, m2, m2o, m2s, s1, s2, s3, s4, hm, h3, h4); } g.finish(); }
         // Resolution-only: isolates name->field cost (esv3 get_ft linear
         // scan vs esv4 sparse u128 hint jump vs esv1/esv2 FromStr match).
         { let mut g = c.benchmark_group("resolve_mid"); { resolve_cat!(&mut g, n, key_mid, h3, h4); } g.finish(); }
